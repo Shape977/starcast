@@ -114,4 +114,25 @@ describe('ShenpowangAdapter', () => {
     // 2 bloggers share 1 /yunshi/2027/ call + 1 column page call each = 3 total instead of 4
     expect(yearCalls).toBe(3);
   });
+
+  it('skips single-sign pages when matching a 12-sign annual article', async () => {
+    const adapter = new ShenpowangAdapter({
+      useCache: false,
+      httpGet: async (url) => {
+        if (url.endsWith('/yunshi/2027/')) {
+          return mockResp(`
+            <div id="PAGE_LEFT">
+              <div class="list_item"><h3><a href="/shuiping/show483446.html">星座女神水瓶座2027年运势</a></h3></div>
+              <div class="list_item"><h3><a href="/yunshi/2027/d999999.html">星座女神2027年十二星座运势</a></h3></div>
+            </div>
+          `);
+        }
+        return mockResp('<div id="PAGE_LEFT"></div>');
+      },
+    });
+
+    const moxiaoqi = getBloggerById('moxiaoqi')!;
+    const found = await adapter.findArticle(moxiaoqi, 'year', new Date(2026, 11, 21));
+    expect(found?.url).toBe('https://www.shenpowang.com/yunshi/2027/d999999.html');
+  });
 });

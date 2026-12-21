@@ -66,6 +66,9 @@ export async function defaultHttpGet(url: string): Promise<HttpResponse> {
   }
 }
 
+const SINGLE_SIGN_URL_RE =
+  /\/(baiyang|jinniu|shuangzi|juxie|shizi|chunv|tiancheng|tianxie|sheshou|mojie|shuiping|shuangyu)\/show\d+\.html/i;
+
 export class ShenpowangAdapter implements SourceAdapter {
   public readonly id = 'shenpowang';
   public readonly baseUrl = SHENPOWANG_BASE_URL;
@@ -148,6 +151,10 @@ export class ShenpowangAdapter implements SourceAdapter {
     requireAlias = true,
   ): ArticleSummary | null {
     for (const entry of entries) {
+      // Skip individual single-sign pages (e.g. /shuiping/show483446.html) when looking for 12-sign articles
+      if (SINGLE_SIGN_URL_RE.test(entry.url)) {
+        continue;
+      }
       if (requireAlias && !titleMatchesBlogger(entry.title, blogger.titleAliases)) {
         continue;
       }
