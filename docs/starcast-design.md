@@ -143,7 +143,7 @@
 
 ## 7. 作者本人的部署方案（本次一并落地）
 
-1. **独立仓库**：创建 `/Users/shea.zhou/project/starcast`（独立 Git 仓库，与 `~/work` 工作目录彻底隔离），构建后通过 `npm link` 注册全局 `starcast` 命令。
+1. **独立仓库**：创建 `~/project/starcast`（独立 Git 仓库，与工作目录彻底隔离），构建后通过 `npm link` 注册全局 `starcast` 命令。
 2. **接入方式**：安装 `~/.agents/skills/starcast/SKILL.md`（供 `agy` / Codex / Cursor Agent 共用，**不在 `agy` 内重复挂载 MCP**）。
 3. **1 个统一的 `agy` 定时任务（告别 4 个开关与连续空跑刷屏）**：
    - **任务名**：`Starcast 星座运势定时推送`（`starcast-digest`）

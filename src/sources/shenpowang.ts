@@ -17,7 +17,7 @@ import {
 } from './parser.js';
 
 export const SHENPOWANG_BASE_URL = 'https://www.shenpowang.com';
-const USER_AGENT = 'starcast/0.1.0 (+https://github.com/starcast/starcast)';
+const USER_AGENT = 'starcast/0.1.0 (+https://github.com/Shape977/starcast)';
 const REQUEST_TIMEOUT_MS = 10_000;
 const LIST_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
