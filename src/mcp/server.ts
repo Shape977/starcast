@@ -43,7 +43,7 @@ export function createMcpServer(): McpServer {
 
   server.tool(
     'get_profile',
-    '获取用户本地星座档案。首次使用请先调用此工具；若 initialized 为 false，请主动询问用户的太阳星座（以及可选的上升星座），再调用 set_profile 保存。',
+    '获取用户本地星座档案。首次使用请先调用此工具；若 initialized 为 false，请主动询问用户的太阳星座（及可选上升星座，不知道再引导提供出生时间+城市），并调用 list_bloggers 展示博主列表让用户勾选想关注的博主，再调用 set_profile 保存。',
     {},
     async () => {
       const profile = loadProfile();

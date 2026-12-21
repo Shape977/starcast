@@ -37,6 +37,15 @@ starcast profile set --sun <太阳星座> [--rising <上升星座>] --json
 starcast profile set [--sun <已知太阳>] [--rising <已知上升>] --birth "1995-11-05 14:30" --city 上海 --json
 ```
 
+- **同时引导用户选择要关注的博主（不要静默直接默认全拉）**：
+  - 先调用 `starcast bloggers --json` 获取 8 位内置博主名单与支持周期。
+  - 展示一张简洁的博主风格对比表（标明默认推荐项），并**优先使用宿主 Agent 的交互式多选控件（如 `ask_question` 的 `is_multi_select: true`）**让用户勾选想看哪几位博主（或全选）；若当前宿主不支持交互多选控件，则让用户直接回复序号或博主名。
+  - 将用户选好的博主 ID 列表通过 `--bloggers <id1,id2,...>` 一并写入 `starcast profile set`：
+
+```bash
+starcast profile set --sun <太阳星座> [--rising <上升星座>] --bloggers <id1,id2,...> --json
+```
+
 - 保存成功后立刻继续回答用户刚才的运势问题。
 
 *(如果用户只是想顺手算一下自己或朋友的太阳/上升星座、不改档案，直接调用 `starcast calc --birth "YYYY-MM-DD HH:mm" --city <城市> --json`。)*

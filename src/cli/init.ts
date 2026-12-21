@@ -4,7 +4,7 @@ import path from 'node:path';
 import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { calculateBirthSigns } from '../core/astronomy.js';
-import { getDefaultBloggerIds } from '../core/bloggers.js';
+import { BLOGGERS, getBloggerById, getDefaultBloggerIds } from '../core/bloggers.js';
 import { StarcastError } from '../core/errors.js';
 import { updateProfile } from '../core/storage.js';
 import type { Profile, ZodiacSign } from '../core/types.js';
@@ -70,6 +70,7 @@ export function buildMcpSnippet(): string {
 export async function runInit(opts: InitOptions): Promise<InitResult> {
   let sun: ZodiacSign | undefined;
   let rising: ZodiacSign | null | undefined;
+  let chosenBloggers: string[] | undefined = opts.bloggers?.length ? opts.bloggers : undefined;
   let mode: 'skill' | 'mcp' | 'none' = opts.mode ?? 'skill';
 
   const hasFlagSign = Boolean(opts.sun || opts.birthday || opts.birth);
@@ -138,6 +139,42 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
         rising = normalizeSign(risingAns);
       }
 
+      if (!chosenBloggers) {
+        console.log('\n可选星座博主列表：');
+        BLOGGERS.forEach((b, idx) => {
+          const mark = b.defaultEnabled ? ' [默认]' : '';
+          console.log(`  ${idx + 1}. ${b.name} (${b.id}) · ${b.periods.join('/')}${mark}`);
+        });
+        const bloggerAns = (
+          await rl.question('想关注哪几位博主？（直接回车用默认 6 位，输入 all 全选，或输入序号/ID 如 1,2,3）: ')
+        ).trim();
+        if (bloggerAns) {
+          if (bloggerAns.toLowerCase() === 'all') {
+            chosenBloggers = BLOGGERS.map((b) => b.id);
+          } else {
+            const tokens = bloggerAns
+              .split(/[,，\s]+/)
+              .map((s) => s.trim())
+              .filter(Boolean);
+            const picked: string[] = [];
+            for (const tok of tokens) {
+              const num = Number(tok);
+              if (Number.isInteger(num) && num >= 1 && num <= BLOGGERS.length) {
+                const id = BLOGGERS[num - 1].id;
+                if (!picked.includes(id)) picked.push(id);
+              } else {
+                const found = getBloggerById(tok);
+                if (!found) {
+                  throw new StarcastError('INVALID_SIGN', `无法识别的博主序号或 ID: "${tok}"`);
+                }
+                if (!picked.includes(found.id)) picked.push(found.id);
+              }
+            }
+            if (picked.length > 0) chosenBloggers = picked;
+          }
+        }
+      }
+
       if (!opts.mode) {
         console.log('\n选择接入方式（同一客户端二选一，不要同时挂 Skill 和 MCP）：');
         console.log('  1. Skill — 适合 agy / Codex / Claude Code / Cursor Agent（默认）');
@@ -183,7 +220,7 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
   const profile = updateProfile({
     sun,
     rising,
-    bloggers: opts.bloggers?.length ? opts.bloggers : undefined,
+    bloggers: chosenBloggers,
     defaultBloggers: getDefaultBloggerIds(),
   });
 
