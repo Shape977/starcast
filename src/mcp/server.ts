@@ -192,7 +192,7 @@ export function createMcpServer(): McpServer {
 
   server.tool(
     'fetch_horoscope',
-    '拉取并切片头部星座博主的周运/月运/年运原文。总结时必须包含博主署名与原文链接，并按「共识 / 差异 / 关键日期 / 来源」输出；同时有太阳与上升时以上升为主、太阳为辅。临时传入 signs 不会修改用户档案。',
+    '拉取并切片头部星座博主的周运/月运/年运原文。输出时先给简明共识与关键日期，再逐位博主分节详版展开、保留职场/财运/感情/健康等具体细节（避免过度压缩成一句话），必须附带博主署名与原文链接；同时有太阳与上升时以上升为主、太阳为辅。临时传入 signs 不会修改用户档案。',
     {
       period: z.enum(['week', 'month', 'year', 'auto']).default('week'),
       signs: z.array(z.string()).optional().describe('临时查询指定星座（不修改默认档案）'),
