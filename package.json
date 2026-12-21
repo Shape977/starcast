@@ -1,0 +1,51 @@
+{
+  "name": "starcast",
+  "version": "0.1.0",
+  "description": "Fetch, validate, and slice weekly/monthly/annual horoscopes from top Chinese astrology bloggers for AI agents (CLI + Skill + MCP).",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "starcast": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "dev": "tsup --watch"
+  },
+  "keywords": [
+    "horoscope",
+    "astrology",
+    "cli",
+    "mcp",
+    "agent-skill",
+    "zodiac"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/starcast/starcast.git"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "cheerio": "^1.1.0",
+    "commander": "^13.1.0",
+    "iconv-lite": "^0.7.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsup": "^8.5.1",
+    "typescript": "^7.1.2",
+    "vitest": "^3.2.7"
+  }
+}

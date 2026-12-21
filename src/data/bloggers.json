@@ -1,0 +1,74 @@
+[
+  {
+    "id": "alex",
+    "name": "Alex大叔",
+    "columnPath": "/dashi/alex/",
+    "defaultEnabled": true,
+    "periods": ["week", "month", "year"],
+    "weekStartDay": 1,
+    "titleAliases": ["Alex大叔", "Alex"]
+  },
+  {
+    "id": "susan",
+    "name": "苏珊米勒",
+    "columnPath": "/dashi/susanmiller/",
+    "defaultEnabled": true,
+    "periods": ["week", "month", "year"],
+    "weekStartDay": 1,
+    "titleAliases": ["苏珊米勒", "Susan"]
+  },
+  {
+    "id": "moxiaoqi",
+    "name": "莫小奇（星座女神）",
+    "columnPath": "/dashi/moxiaoqi/",
+    "defaultEnabled": true,
+    "periods": ["week", "month", "year"],
+    "weekStartDay": 1,
+    "titleAliases": ["星座女神", "莫小奇", "莫小棋"]
+  },
+  {
+    "id": "nvwudian",
+    "name": "闹闹女巫店",
+    "columnPath": "/dashi/nvwudian/",
+    "defaultEnabled": true,
+    "periods": ["week", "month", "year"],
+    "weekStartDay": 1,
+    "titleAliases": ["闹闹女巫店", "闹闹"]
+  },
+  {
+    "id": "mafada",
+    "name": "玛法达",
+    "columnPath": "/dashi/mafada/",
+    "defaultEnabled": true,
+    "periods": ["week", "year"],
+    "weekStartDay": 4,
+    "titleAliases": ["玛法达"]
+  },
+  {
+    "id": "pandora",
+    "name": "Pandora占星小巫",
+    "columnPath": "/dashi/pandora/",
+    "defaultEnabled": true,
+    "periods": ["week", "month", "year"],
+    "weekStartDay": 1,
+    "titleAliases": ["Pandora占星小巫", "Pandora", "占星小巫"]
+  },
+  {
+    "id": "panda",
+    "name": "判答",
+    "columnPath": "/dashi/panda/",
+    "defaultEnabled": false,
+    "periods": ["week", "month", "year"],
+    "weekStartDay": 1,
+    "titleAliases": ["判答"]
+  },
+  {
+    "id": "lanlan",
+    "name": "蓝蓝占星",
+    "columnPath": "/dashi/lanlan/",
+    "defaultEnabled": false,
+    "periods": ["week", "month", "year"],
+    "weekStartDay": 1,
+    "titleAliases": ["蓝蓝占星", "蓝蓝"]
+  }
+]
