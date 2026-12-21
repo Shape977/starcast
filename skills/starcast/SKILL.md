@@ -7,6 +7,8 @@ description: 拉取并切片头部星座博主（Alex大叔、苏珊米勒、莫
 
 通过本机 `starcast` CLI 获取经过日期校验、按星座精准切片的运势原料，再由你完成多博主交叉合盘总结。
 
+> **命令兜底**：若本机已安装全局 `starcast`（`command -v starcast`），直接执行 `starcast ...`；若未安装，将下文所有 `starcast` 命令自动替换为 `npx -y starcast ...` 执行即可。
+
 **铁律**：
 - **禁止**直接读写或修改 `~/.config/starcast/*.json`，所有档案和状态操作必须通过 `starcast` 子命令完成。
 - **禁止**编造博主未发布的内容；本期未更新或拉取失败的博主必须如实列出来源说明。

@@ -12,10 +12,16 @@
 
 ### 1. Coding Agent（Claude Code / Codex / Cursor / Antigravity）
 
-安装并运行初始化向导（自动建档 + 安装 Skill 到 `~/.agents/skills/starcast/`）：
+一行安装 Skill（无需额外装 CLI，未装时自动走 `npx`）：
 
 ```bash
-npm i -g github:Shape977/starcast
+npx skills add Shape977/starcast
+```
+
+也可以全局安装 CLI（启动更快）：
+
+```bash
+npm i -g starcast
 starcast init
 ```
 
@@ -33,7 +39,7 @@ starcast init
   "mcpServers": {
     "starcast": {
       "command": "npx",
-      "args": ["-y", "github:Shape977/starcast", "mcp"]
+      "args": ["-y", "starcast", "mcp"]
     }
   }
 }
@@ -45,7 +51,7 @@ starcast init
 
 ```bash
 # 免安装直接看某星座本周运势
-npx -y github:Shape977/starcast week --signs 天蝎座
+npx -y starcast week --signs 天蝎座
 
 # 全局安装后日常简写
 starcast week              # 本周周运
@@ -53,8 +59,6 @@ starcast month             # 本月月运（月底加 --next 查下月）
 starcast year              # 年度运势（可加 --year 2027）
 starcast calc --birth "1995-11-05 14:30" --city 上海   # 本地算太阳+上升星座
 ```
-
-*(发布至 npm 后，上述命令中的 `github:Shape977/starcast` 可直接简写为 `starcast`。)*
 
 ## 内置博主
 
