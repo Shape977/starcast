@@ -12,20 +12,21 @@
 
 ### 1. Coding Agent（Claude Code / Codex / Cursor / Antigravity）
 
-一行安装 Skill（无需额外装 CLI，未装时自动走 `npx`）：
+**最懒的方式**：直接把下面这句话复制发给你的 Agent，它会自动装好并引导你建档：
+
+```text
+帮我安装 https://github.com/Shape977/starcast（运行 npx skills add Shape977/starcast），装好后帮我看看我这周运势。
+```
+
+也可以手动在终端安装（或全局安装 CLI 启动更快）：
 
 ```bash
 npx skills add Shape977/starcast
+# 或全局安装 CLI：
+npm i -g starcast && starcast init
 ```
 
-也可以全局安装 CLI（启动更快）：
-
-```bash
-npm i -g starcast
-starcast init
-```
-
-装好后直接在对话框里问：
+装好后随时在对话框里问：
 - 「帮我看看这周运势」
 - 「下个月月运出了吗」 / 「看看我的 2027 年运」
 - 「帮我看看白羊座这周咋样」（临时查朋友，不改你的档案）
