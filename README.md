@@ -10,7 +10,7 @@
 
 需要 **Node.js >= 18**。
 
-### 1. Coding Agent（Claude Code / Codex / Cursor / Antigravity）
+### 1. AI Agent（支持 Skill：Antigravity / Claude Code / Cursor / Codex 等）
 
 **最懒的方式**：直接把下面这句话复制发给你的 Agent，它会自动装好并引导你建档：
 
