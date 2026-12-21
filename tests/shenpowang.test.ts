@@ -91,4 +91,27 @@ describe('ShenpowangAdapter', () => {
     expect(detail.signSections['天蝎座']!.length).toBeGreaterThan(300);
     expect(detail.missingSigns).toEqual([]);
   });
+
+  it('coalesces concurrent in-flight requests to the same channel URL', async () => {
+    let calls = 0;
+    const adapter = new ShenpowangAdapter({
+      useCache: false,
+      httpGet: async () => {
+        calls += 1;
+        await new Promise((r) => setTimeout(r, 30));
+        return mockResp('<div id="PAGE_LEFT"></div>');
+      },
+    });
+
+    const alex = getBloggerById('alex')!;
+    const susan = getBloggerById('susan')!;
+    await Promise.all([
+      adapter.findArticle(alex, 'year', new Date(2026, 11, 21)),
+      adapter.findArticle(susan, 'year', new Date(2026, 11, 21)),
+    ]);
+
+    const yearCalls = calls;
+    // 2 bloggers share 1 /yunshi/2027/ call + 1 column page call each = 3 total instead of 4
+    expect(yearCalls).toBe(3);
+  });
 });

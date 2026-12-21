@@ -71,6 +71,7 @@ export class ShenpowangAdapter implements SourceAdapter {
   public readonly baseUrl = SHENPOWANG_BASE_URL;
   private readonly httpGet: HttpGetFn;
   private readonly useCache: boolean;
+  private readonly inflight = new Map<string, Promise<string | null>>();
 
   constructor(opts?: { httpGet?: HttpGetFn; useCache?: boolean }) {
     this.httpGet = opts?.httpGet ?? defaultHttpGet;
@@ -84,21 +85,35 @@ export class ShenpowangAdapter implements SourceAdapter {
       if (cached !== null) return cached;
     }
 
-    const res = await this.httpGet(url);
-    if (res.status === 404) return null;
-    if (!res.ok) {
-      throw new StarcastError(
-        'SOURCE_UNREACHABLE',
-        `请求 ${url} 返回 HTTP ${res.status}`,
-        { url, status: res.status },
-      );
+    const existing = this.inflight.get(url);
+    if (existing) {
+      return existing;
     }
 
-    const html = decodeHtmlBuffer(res.body, res.contentType);
-    if (this.useCache) {
-      writeCache(cacheKey, html, ttlMs);
-    }
-    return html;
+    const promise = (async () => {
+      try {
+        const res = await this.httpGet(url);
+        if (res.status === 404) return null;
+        if (!res.ok) {
+          throw new StarcastError(
+            'SOURCE_UNREACHABLE',
+            `请求 ${url} 返回 HTTP ${res.status}`,
+            { url, status: res.status },
+          );
+        }
+
+        const html = decodeHtmlBuffer(res.body, res.contentType);
+        if (this.useCache) {
+          writeCache(cacheKey, html, ttlMs);
+        }
+        return html;
+      } finally {
+        this.inflight.delete(url);
+      }
+    })();
+
+    this.inflight.set(url, promise);
+    return promise;
   }
 
   private async fetchListPage(
