@@ -1,0 +1,196 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { z } from 'zod';
+import { BLOGGERS, getDefaultBloggerIds } from '../core/bloggers.js';
+import { checkUpdates, fetchHoroscopes } from '../core/service.js';
+import { loadProfile, updateProfile } from '../core/storage.js';
+import type { PersonProfile } from '../core/types.js';
+import { normalizeSign, signFromBirthday } from '../core/zodiac.js';
+
+function textJson(data: unknown) {
+  return {
+    content: [
+      {
+        type: 'text' as const,
+        text: JSON.stringify(data, null, 2),
+      },
+    ],
+  };
+}
+
+function errorResult(err: unknown) {
+  const payload =
+    err && typeof err === 'object' && 'toJSON' in err && typeof (err as any).toJSON === 'function'
+      ? (err as any).toJSON()
+      : { error: { code: 'SOURCE_UNREACHABLE', message: err instanceof Error ? err.message : String(err) } };
+  return {
+    isError: true,
+    content: [
+      {
+        type: 'text' as const,
+        text: JSON.stringify(payload, null, 2),
+      },
+    ],
+  };
+}
+
+export function createMcpServer(): McpServer {
+  const server = new McpServer({
+    name: 'starcast',
+    version: '0.1.0',
+  });
+
+  server.tool(
+    'get_profile',
+    '获取用户本地星座档案。首次使用请先调用此工具；若 initialized 为 false，请主动询问用户的太阳星座（以及可选的上升星座），再调用 set_profile 保存。',
+    {},
+    async () => {
+      const profile = loadProfile();
+      if (!profile) {
+        return textJson({ initialized: false });
+      }
+      return textJson({ initialized: true, profile });
+    },
+  );
+
+  server.tool(
+    'set_profile',
+    '创建或局部更新用户本地星座档案（支持星座名或阳历生日换算，交界日会返回 AMBIGUOUS_BIRTHDAY 提示确认）。',
+    {
+      sun: z.string().optional().describe('太阳星座（如 天蝎座 / 天蝎 / scorpio）'),
+      birthday: z.string().optional().describe('阳历生日（如 11-05），仅用于当次换算不存储'),
+      rising: z.string().nullable().optional().describe('上升星座（可选，传 null 清空）'),
+      bloggers: z.array(z.string()).optional().describe('默认关注的博主 ID 列表'),
+      people: z
+        .array(
+          z.object({
+            label: z.string().describe('亲友标签，如 伴侣'),
+            sign: z.string().describe('星座'),
+          }),
+        )
+        .optional()
+        .describe('长期关注的亲友星座标签列表'),
+    },
+    async (args) => {
+      try {
+        const sun = args.sun
+          ? normalizeSign(args.sun)
+          : args.birthday
+            ? signFromBirthday(args.birthday)
+            : undefined;
+        const rising =
+          args.rising === undefined
+            ? undefined
+            : args.rising === null || args.rising === '' || args.rising === 'none'
+              ? null
+              : normalizeSign(args.rising);
+        const people: PersonProfile[] | undefined = args.people?.map((p) => ({
+          label: p.label.trim(),
+          sign: normalizeSign(p.sign),
+        }));
+        const profile = updateProfile({
+          sun,
+          rising,
+          people,
+          bloggers: args.bloggers,
+          defaultBloggers: getDefaultBloggerIds(),
+        });
+        return textJson({ initialized: true, profile });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.tool(
+    'list_bloggers',
+    '列出 starcast 内置支持的星座博主及当前启用状态。',
+    {},
+    async () => {
+      const profile = loadProfile();
+      const active = profile?.bloggers?.length ? profile.bloggers : getDefaultBloggerIds();
+      return textJson({
+        bloggers: BLOGGERS.map((b) => ({
+          ...b,
+          enabled: active.includes(b.id),
+        })),
+      });
+    },
+  );
+
+  server.tool(
+    'check_updates',
+    '轻量检查各博主本期是否已发布、哪些星座尚未推送（不拉取全文）。',
+    {
+      period: z.enum(['week', 'month', 'year', 'auto']).default('week'),
+      signs: z.array(z.string()).optional(),
+      person: z.string().optional(),
+      include_people: z.boolean().optional(),
+      bloggers: z.array(z.string()).optional(),
+      next: z.boolean().optional(),
+      year: z.number().int().optional(),
+      refresh: z.boolean().optional(),
+    },
+    async (args) => {
+      try {
+        const res = await checkUpdates({
+          period: args.period,
+          signs: args.signs,
+          person: args.person,
+          includePeople: args.include_people,
+          bloggers: args.bloggers,
+          next: args.next,
+          year: args.year,
+          refresh: args.refresh,
+        });
+        return textJson(res);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.tool(
+    'fetch_horoscope',
+    '拉取并切片头部星座博主的周运/月运/年运原文。总结时必须包含博主署名与原文链接，并按「共识 / 差异 / 关键日期 / 来源」输出；同时有太阳与上升时以上升为主、太阳为辅。临时传入 signs 不会修改用户档案。',
+    {
+      period: z.enum(['week', 'month', 'year', 'auto']).default('week'),
+      signs: z.array(z.string()).optional().describe('临时查询指定星座（不修改默认档案）'),
+      person: z.string().optional().describe('查询档案中保存的亲友标签'),
+      include_people: z.boolean().optional().describe('是否一并拉取档案里的亲友星座'),
+      bloggers: z.array(z.string()).optional().describe('临时指定博主 ID 列表'),
+      only_new: z.boolean().optional().describe('仅返回尚未推送的新内容'),
+      mark_delivered: z.boolean().optional().describe('拉取成功后标记为已推送'),
+      refresh: z.boolean().optional().describe('跳过本地缓存强制刷新'),
+      next: z.boolean().optional().describe('月运模式下查询下个月'),
+      year: z.number().int().optional().describe('年运模式下指定年份'),
+    },
+    async (args) => {
+      try {
+        const res = await fetchHoroscopes({
+          period: args.period,
+          signs: args.signs,
+          person: args.person,
+          includePeople: args.include_people,
+          bloggers: args.bloggers,
+          onlyNew: args.only_new,
+          markDelivered: args.mark_delivered,
+          refresh: args.refresh,
+          next: args.next,
+          year: args.year,
+        });
+        return textJson(res);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  return server;
+}
+
+export async function startMcpServer(): Promise<void> {
+  const server = createMcpServer();
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+}
