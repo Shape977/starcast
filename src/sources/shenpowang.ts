@@ -101,14 +101,27 @@ export class ShenpowangAdapter implements SourceAdapter {
     return html;
   }
 
+  private async fetchListPage(
+    pathOrUrl: string,
+    refresh?: boolean,
+  ): Promise<{ entries: ListEntry[]; html: string | null }> {
+    const url = pathOrUrl.startsWith('http') ? pathOrUrl : `${this.baseUrl}${pathOrUrl}`;
+    const html = await this.fetchHtml(url, LIST_CACHE_TTL_MS, refresh);
+    if (!html) return { entries: [], html: null };
+    return { entries: parseListPageHtml(html, this.baseUrl), html };
+  }
+
   private async fetchListEntries(
     pathOrUrl: string,
     refresh?: boolean,
   ): Promise<ListEntry[]> {
-    const url = pathOrUrl.startsWith('http') ? pathOrUrl : `${this.baseUrl}${pathOrUrl}`;
-    const html = await this.fetchHtml(url, LIST_CACHE_TTL_MS, refresh);
-    if (!html) return [];
-    return parseListPageHtml(html, this.baseUrl);
+    const { entries } = await this.fetchListPage(pathOrUrl, refresh);
+    return entries;
+  }
+
+  private hasNextPageLink(html: string | null, nextPagePath: string): boolean {
+    if (!html) return false;
+    return html.includes(nextPagePath) || html.includes(`href="${nextPagePath}"`);
   }
 
   private matchEntriesForBlogger(
@@ -179,35 +192,43 @@ export class ShenpowangAdapter implements SourceAdapter {
 
     if (period === 'month') {
       // 1. Check monthly channel p1..p2 (prevents daily posts pushing monthly off column p1)
-      for (const path of ['/yunshi/meiyue/', '/yunshi/meiyue/p2.html']) {
-        const chEntries = await this.fetchListEntries(path, refresh);
+      const chPages = ['/yunshi/meiyue/', '/yunshi/meiyue/p2.html'];
+      for (let i = 0; i < chPages.length; i++) {
+        const { entries: chEntries, html } = await this.fetchListPage(chPages[i], refresh);
         if (chEntries.length === 0) break;
         const found = this.matchEntriesForBlogger(chEntries, blogger, 'month', now, opts, true);
         if (found) return found;
+        if (i + 1 < chPages.length && !this.hasNextPageLink(html, chPages[i + 1])) break;
       }
-      // 2. Fallback: paginate blogger column p1..p3
-      for (const pagePath of [columnBase, `${columnBase}p2.html`, `${columnBase}p3.html`]) {
-        const colEntries = await this.fetchListEntries(pagePath, refresh);
+      // 2. Fallback: paginate blogger column p1..p3 (only follow pagination links that exist)
+      const colPages = [columnBase, `${columnBase}p2.html`, `${columnBase}p3.html`];
+      for (let i = 0; i < colPages.length; i++) {
+        const { entries: colEntries, html } = await this.fetchListPage(colPages[i], refresh);
         if (colEntries.length === 0) break;
         const found = this.matchEntriesForBlogger(colEntries, blogger, 'month', now, opts, false);
         if (found) return found;
+        if (i + 1 < colPages.length && !this.hasNextPageLink(html, colPages[i + 1])) break;
       }
       return null;
     }
 
     // period === 'year'
     const targetYear = getTargetYear(now, opts?.year).year;
-    for (const path of [`/yunshi/${targetYear}/`, `/yunshi/${targetYear}/p2.html`]) {
-      const chEntries = await this.fetchListEntries(path, refresh);
+    const yearPages = [`/yunshi/${targetYear}/`, `/yunshi/${targetYear}/p2.html`];
+    for (let i = 0; i < yearPages.length; i++) {
+      const { entries: chEntries, html } = await this.fetchListPage(yearPages[i], refresh);
       if (chEntries.length === 0) break;
       const found = this.matchEntriesForBlogger(chEntries, blogger, 'year', now, opts, true);
       if (found) return found;
+      if (i + 1 < yearPages.length && !this.hasNextPageLink(html, yearPages[i + 1])) break;
     }
-    for (const pagePath of [columnBase, `${columnBase}p2.html`, `${columnBase}p3.html`]) {
-      const colEntries = await this.fetchListEntries(pagePath, refresh);
+    const colPages = [columnBase, `${columnBase}p2.html`, `${columnBase}p3.html`];
+    for (let i = 0; i < colPages.length; i++) {
+      const { entries: colEntries, html } = await this.fetchListPage(colPages[i], refresh);
       if (colEntries.length === 0) break;
       const found = this.matchEntriesForBlogger(colEntries, blogger, 'year', now, opts, false);
       if (found) return found;
+      if (i + 1 < colPages.length && !this.hasNextPageLink(html, colPages[i + 1])) break;
     }
     return null;
   }

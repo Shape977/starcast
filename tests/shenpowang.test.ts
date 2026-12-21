@@ -30,6 +30,7 @@ describe('ShenpowangAdapter', () => {
           return mockResp(`
             <div id="PAGE_LEFT">
               <div class="list_item"><h3><a href="/yunshi/meiri/d1.html">星座女神每日星座运势2026年12月20日</a></h3></div>
+              <div class="page"><a href="/dashi/moxiaoqi/p2.html">2</a></div>
             </div>
           `);
         }
