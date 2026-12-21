@@ -1,3 +1,4 @@
+import type { BirthSignCalculation } from '../core/astronomy.js';
 import type {
   BloggerConfig,
   CheckResult,
@@ -5,6 +6,24 @@ import type {
   FetchResult,
   Profile,
 } from '../core/types.js';
+
+export function formatCalculation(calc: BirthSignCalculation): string {
+  const lines = [
+    `太阳星座: ${calc.sun}${calc.sun_degree !== null ? ` (${calc.sun_degree}°)` : ''}${calc.sun_near_cusp ? ' ⚠️ 接近星座交界' : ''}`,
+  ];
+  if (calc.rising) {
+    lines.push(
+      `上升星座: ${calc.rising}${calc.rising_degree !== null ? ` (${calc.rising_degree}°)` : ''}${calc.rising_near_cusp ? ' ⚠️ 接近星座交界，建议核对精确分钟' : ''}`,
+    );
+  } else {
+    lines.push('上升星座: 未计算（需同时提供精确到分钟的出生时间与出生城市/经纬度）');
+  }
+  if (calc.location_used) {
+    lines.push(`参考地点: ${calc.location_used}（时区 ${calc.tz_used ?? '未知'}）`);
+  }
+  lines.push('隐私说明: 出生时间与地点仅用于本次本地换算，不会落盘保存。');
+  return lines.join('\n');
+}
 
 export function formatProfile(profile: Profile | null): string {
   if (!profile) {

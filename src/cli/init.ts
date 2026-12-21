@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
+import { calculateBirthSigns } from '../core/astronomy.js';
 import { getDefaultBloggerIds } from '../core/bloggers.js';
 import { StarcastError } from '../core/errors.js';
 import { updateProfile } from '../core/storage.js';
@@ -13,6 +14,11 @@ export interface InitOptions {
   sun?: string;
   rising?: string;
   birthday?: string;
+  birth?: string;
+  city?: string;
+  lat?: number;
+  lng?: number;
+  tz?: string;
   bloggers?: string[];
   mode?: 'skill' | 'mcp' | 'none';
   json?: boolean;
@@ -66,13 +72,13 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
   let rising: ZodiacSign | null | undefined;
   let mode: 'skill' | 'mcp' | 'none' = opts.mode ?? 'skill';
 
-  const hasFlagSign = Boolean(opts.sun || opts.birthday);
+  const hasFlagSign = Boolean(opts.sun || opts.birthday || opts.birth);
 
   if (!hasFlagSign) {
     if (!process.stdin.isTTY) {
       throw new StarcastError(
         'PROFILE_REQUIRED',
-        '非交互环境下运行 starcast init 必须传入 --sun <星座>（或 --birthday <MM-DD>）。',
+        '非交互环境下运行 starcast init 必须传入 --sun <星座>（或 --birthday / --birth）。',
       );
     }
 
@@ -81,15 +87,52 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
       output: process.stdout,
     });
     try {
-      const sunAns = (await rl.question('你的太阳星座是什么？（也支持直接输入阳历生日如 11-05）: ')).trim();
-      if (/^\d{1,4}[-/年]?\d{1,2}[-/月]\d{1,2}日?$/.test(sunAns)) {
-        sun = signFromBirthday(sunAns);
+      let cachedBirthDate: string | undefined;
+      const sunAns = (
+        await rl.question('你的太阳星座是什么？（知道请直接输入如 天蝎；不知道请直接回车，我用出生日期帮你算）: ')
+      ).trim();
+
+      if (sunAns) {
+        if (/^\d{1,4}[-/年]?\d{1,2}[-/月]\d{1,2}日?$/.test(sunAns)) {
+          sun = signFromBirthday(sunAns);
+        } else {
+          sun = normalizeSign(sunAns);
+        }
       } else {
-        sun = normalizeSign(sunAns);
+        cachedBirthDate = (await rl.question('请输入阳历出生日期（如 1995-11-05 或 11-05）: ')).trim();
       }
 
-      const risingAns = (await rl.question('你的上升星座是什么？（可选，不知道直接回车跳过）: ')).trim();
-      if (!risingAns || risingAns.toLowerCase() === 'none') {
+      const risingAns = (
+        await rl.question(
+          '你的上升星座是什么？（知道请直接输入如 天秤；不知道可输入 calc 让我用出生时间+城市帮你算，或直接回车跳过）: ',
+        )
+      ).trim();
+
+      const wantsCalcRising = ['calc', '算', '不知道', '不会'].includes(risingAns.toLowerCase());
+      if (wantsCalcRising || (!sun && cachedBirthDate)) {
+        const birthDate =
+          cachedBirthDate ??
+          (await rl.question('请输入阳历出生年月日（如 1995-11-05）: ')).trim();
+        let birthTime = '';
+        let city = '';
+        if (wantsCalcRising) {
+          birthTime = (await rl.question('请输入精确出生时间（如 14:30，不知道直接回车只算太阳）: ')).trim();
+          if (birthTime) {
+            city = (await rl.question('请输入出生城市（如 上海、北京、深圳）: ')).trim();
+          }
+        }
+        const birthInput = birthTime ? `${birthDate} ${birthTime}` : birthDate;
+        const calc = calculateBirthSigns({
+          birth: birthInput,
+          city: city || undefined,
+        });
+        if (!sun) sun = calc.sun;
+        if (wantsCalcRising) rising = calc.rising;
+        console.log(
+          `\n已本地换算（不保存出生时间与城市）：太阳 ${calc.sun}` +
+            (calc.rising ? ` / 上升 ${calc.rising}` : ''),
+        );
+      } else if (!risingAns || risingAns.toLowerCase() === 'none') {
         rising = null;
       } else {
         rising = normalizeSign(risingAns);
@@ -109,10 +152,31 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
       rl.close();
     }
   } else {
-    sun = opts.sun ? normalizeSign(opts.sun) : signFromBirthday(opts.birthday!);
+    // Explicit sun/rising always wins — only calculate missing sign(s)
+    const needsSun = !opts.sun;
+    const needsRising = opts.rising === undefined;
+    const calc =
+      opts.birth && (needsSun || needsRising)
+        ? calculateBirthSigns({
+            birth: opts.birth,
+            city: opts.city,
+            lat: opts.lat,
+            lng: opts.lng,
+            tz: opts.tz,
+          })
+        : null;
+
+    sun = opts.sun
+      ? normalizeSign(opts.sun)
+      : opts.birthday
+        ? signFromBirthday(opts.birthday)
+        : calc?.sun;
+
     if (opts.rising !== undefined) {
       const r = opts.rising.trim().toLowerCase();
       rising = !r || r === 'none' || r === 'null' ? null : normalizeSign(opts.rising);
+    } else if (calc?.rising) {
+      rising = calc.rising;
     }
   }
 

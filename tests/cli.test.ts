@@ -77,4 +77,27 @@ describe('starcast CLI', () => {
     expect(bloggers).toHaveLength(8);
     expect(bloggers.filter((b: any) => b.enabled)).toHaveLength(6);
   });
+
+  it('supports starcast calc and respects explicit sun over calculated sun without persisting birth info', () => {
+    const calcRes = runCli(
+      ['calc', '--birth', '2000-03-21 06:05', '--city', '上海', '--json'],
+      tmpDir,
+    );
+    expect(calcRes.status).toBe(0);
+    const calc = JSON.parse(calcRes.stdout);
+    expect(calc.sun).toBe('白羊座');
+    expect(calc.rising).toBe('白羊座');
+
+    const setRes = runCli(
+      ['profile', 'set', '--sun', '金牛', '--birth', '1995-11-05 14:30', '--city', '上海', '--json'],
+      tmpDir,
+    );
+    expect(setRes.status).toBe(0);
+    const saved = JSON.parse(setRes.stdout);
+    // Explicit --sun MUST win over calculated Scorpio
+    expect(saved.profile.sun).toBe('金牛座');
+    expect(saved.profile.rising).toBeTruthy();
+    expect('birth' in saved.profile).toBe(false);
+    expect('city' in saved.profile).toBe(false);
+  });
 });

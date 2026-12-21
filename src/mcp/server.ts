@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+import { calculateBirthSigns } from '../core/astronomy.js';
 import { BLOGGERS, getDefaultBloggerIds } from '../core/bloggers.js';
 import { checkUpdates, fetchHoroscopes } from '../core/service.js';
 import { loadProfile, updateProfile } from '../core/storage.js';
@@ -54,12 +55,36 @@ export function createMcpServer(): McpServer {
   );
 
   server.tool(
+    'calculate_signs',
+    '仅当用户不知道自己的太阳或上升星座时使用：根据阳历出生日期时间与城市（或经纬度+时区）在本地换算太阳与上升星座。出生时间与城市仅当次计算，不会保存。',
+    {
+      birth: z.string().describe('出生日期时间，如 "1995-11-05 14:30" 或仅日期 "1995-11-05"'),
+      city: z.string().optional().describe('出生城市，如 上海、北京、深圳、New York'),
+      lat: z.number().optional().describe('自定义纬度（-66..66）'),
+      lng: z.number().optional().describe('自定义经度（-180..180）'),
+      tz: z.string().optional().describe('自定义时区（如 Asia/Shanghai 或 +08:00）'),
+    },
+    async (args) => {
+      try {
+        return textJson(calculateBirthSigns(args));
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.tool(
     'set_profile',
-    '创建或局部更新用户本地星座档案（支持星座名或阳历生日换算，交界日会返回 AMBIGUOUS_BIRTHDAY 提示确认）。',
+    '创建或局部更新用户本地星座档案。如果用户已知 sun/rising 请直接传入（不会重算）；仅在未知时传 birthday 或 birth+city 补算，出生信息不落盘。',
     {
       sun: z.string().optional().describe('太阳星座（如 天蝎座 / 天蝎 / scorpio）'),
       birthday: z.string().optional().describe('阳历生日（如 11-05），仅用于当次换算不存储'),
       rising: z.string().nullable().optional().describe('上升星座（可选，传 null 清空）'),
+      birth: z.string().optional().describe('出生日期时间（如 "1995-11-05 14:30"），仅补算未提供的星座且不存储'),
+      city: z.string().optional().describe('出生城市（搭配 birth 计算上升星座），不存储'),
+      lat: z.number().optional().describe('自定义纬度（搭配 birth）'),
+      lng: z.number().optional().describe('自定义经度（搭配 birth）'),
+      tz: z.string().optional().describe('自定义时区（搭配 birth）'),
       bloggers: z.array(z.string()).optional().describe('默认关注的博主 ID 列表'),
       people: z
         .array(
@@ -73,17 +98,32 @@ export function createMcpServer(): McpServer {
     },
     async (args) => {
       try {
+        const needCalcSun = !args.sun && !args.birthday;
+        const needCalcRising = args.rising === undefined;
+        const calc =
+          args.birth && (needCalcSun || needCalcRising)
+            ? calculateBirthSigns({
+                birth: args.birth,
+                city: args.city,
+                lat: args.lat,
+                lng: args.lng,
+                tz: args.tz,
+              })
+            : null;
+
         const sun = args.sun
           ? normalizeSign(args.sun)
           : args.birthday
             ? signFromBirthday(args.birthday)
-            : undefined;
+            : calc?.sun;
         const rising =
-          args.rising === undefined
-            ? undefined
-            : args.rising === null || args.rising === '' || args.rising === 'none'
+          args.rising !== undefined
+            ? args.rising === null || args.rising === '' || args.rising === 'none'
               ? null
-              : normalizeSign(args.rising);
+              : normalizeSign(args.rising)
+            : calc?.rising
+              ? calc.rising
+              : undefined;
         const people: PersonProfile[] | undefined = args.people?.map((p) => ({
           label: p.label.trim(),
           sign: normalizeSign(p.sign),

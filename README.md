@@ -64,9 +64,11 @@ starcast year
 # 临时查朋友星座（绝不修改默认档案）
 starcast fetch --period week --signs 白羊座 --json
 
-# 档案管理（支持阳历生日换算，交界日会提示确认，生日不落盘）
+# 档案管理（知道星座直接填；不知道可用出生时间+城市本地算，不落盘）
 starcast profile show
 starcast profile set --sun 天蝎座 --rising 天秤座
+starcast profile set --birth "1995-11-05 14:30" --city 上海
+starcast calc --birth "1995-11-05 14:30" --city 上海
 starcast profile set --people 伴侣:双子座
 
 # 定时巡检（自动包含周运 + 月初月运 + 跨年年运，按「周期+博主+星座」去重）

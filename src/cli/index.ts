@@ -1,4 +1,5 @@
 import { Command } from 'commander';
+import { calculateBirthSigns } from '../core/astronomy.js';
 import { BLOGGERS, getBloggerById, getDefaultBloggerIds } from '../core/bloggers.js';
 import { isStarcastError, StarcastError } from '../core/errors.js';
 import { checkUpdates, fetchHoroscopes, runDoctor } from '../core/service.js';
@@ -7,6 +8,7 @@ import type { PeriodArg, PersonProfile } from '../core/types.js';
 import { normalizeSign, signFromBirthday } from '../core/zodiac.js';
 import {
   formatBloggers,
+  formatCalculation,
   formatCheckResult,
   formatDoctorResult,
   formatFetchResult,
@@ -188,6 +190,43 @@ export function buildProgram(): Command {
       }
     });
 
+  program
+    .command('calc')
+    .description('按阳历出生时间与城市本地计算太阳星座和上升星座（不落盘保存）')
+    .requiredOption('--birth <datetime>', '出生日期时间（如 "1995-11-05 14:30" 或 "1995-11-05"）')
+    .option('--city <city>', '出生城市（如 上海、北京、深圳、New York）')
+    .option('--lat <lat>', '自定义纬度（-66..66）')
+    .option('--lng <lng>', '自定义经度（-180..180）')
+    .option('--tz <tz>', '自定义时区（IANA 如 Asia/Shanghai 或偏移如 +08:00）')
+    .option('--json', '输出结构化 JSON', false)
+    .action(
+      (flags: {
+        birth: string;
+        city?: string;
+        lat?: string;
+        lng?: string;
+        tz?: string;
+        json?: boolean;
+      }) => {
+        try {
+          const calc = calculateBirthSigns({
+            birth: flags.birth,
+            city: flags.city,
+            lat: flags.lat !== undefined ? Number(flags.lat) : undefined,
+            lng: flags.lng !== undefined ? Number(flags.lng) : undefined,
+            tz: flags.tz,
+          });
+          if (flags.json) {
+            process.stdout.write(JSON.stringify(calc, null, 2) + '\n');
+          } else {
+            process.stdout.write(formatCalculation(calc) + '\n');
+          }
+        } catch (err) {
+          handleCliError(err, Boolean(flags.json));
+        }
+      },
+    );
+
   const profileCmd = program.command('profile').description('查看或修改本地星座档案');
 
   profileCmd
@@ -207,10 +246,15 @@ export function buildProgram(): Command {
 
   profileCmd
     .command('set')
-    .description('创建或局部更新星座档案')
+    .description('创建或局部更新星座档案（显式传入 --sun/--rising 时优先保留、不重算）')
     .option('--sun <sign>', '太阳星座（如 天蝎座 / 天蝎 / scorpio）')
     .option('--birthday <MM-DD>', '阳历生日（仅用于换算太阳星座，不存储）')
     .option('--rising <sign>', '上升星座（传 none 清空）')
+    .option('--birth <datetime>', '出生日期时间（如 "1995-11-05 14:30"，仅用于补算未提供的星座，不存储）')
+    .option('--city <city>', '出生城市（搭配 --birth 计算上升星座，不存储）')
+    .option('--lat <lat>', '自定义纬度（搭配 --birth）')
+    .option('--lng <lng>', '自定义经度（搭配 --birth）')
+    .option('--tz <tz>', '自定义时区（搭配 --birth）')
     .option('--bloggers <list>', '默认关注博主 ID（逗号分隔）')
     .option('--people <list>', '设置亲友标签（格式 标签:星座,标签2:星座2，传 none 清空）')
     .option('--json', '输出结构化 JSON', false)
@@ -219,22 +263,42 @@ export function buildProgram(): Command {
         sun?: string;
         birthday?: string;
         rising?: string;
+        birth?: string;
+        city?: string;
+        lat?: string;
+        lng?: string;
+        tz?: string;
         bloggers?: string;
         people?: string;
         json?: boolean;
       }) => {
         try {
+          const needCalcSun = !flags.sun && !flags.birthday;
+          const needCalcRising = flags.rising === undefined;
+          const calc =
+            flags.birth && (needCalcSun || needCalcRising)
+              ? calculateBirthSigns({
+                  birth: flags.birth,
+                  city: flags.city,
+                  lat: flags.lat !== undefined ? Number(flags.lat) : undefined,
+                  lng: flags.lng !== undefined ? Number(flags.lng) : undefined,
+                  tz: flags.tz,
+                })
+              : null;
+
           const sun = flags.sun
             ? normalizeSign(flags.sun)
             : flags.birthday
               ? signFromBirthday(flags.birthday)
-              : undefined;
+              : calc?.sun;
           const rising =
-            flags.rising === undefined
-              ? undefined
-              : ['none', 'null', ''].includes(flags.rising.trim().toLowerCase())
+            flags.rising !== undefined
+              ? ['none', 'null', ''].includes(flags.rising.trim().toLowerCase())
                 ? null
-                : normalizeSign(flags.rising);
+                : normalizeSign(flags.rising)
+              : calc?.rising
+                ? calc.rising
+                : undefined;
 
           let bloggers: string[] | undefined;
           if (flags.bloggers !== undefined) {
@@ -308,6 +372,11 @@ export function buildProgram(): Command {
     .option('--sun <sign>', '太阳星座')
     .option('--birthday <MM-DD>', '阳历生日（仅用于换算）')
     .option('--rising <sign>', '上升星座（可选）')
+    .option('--birth <datetime>', '出生日期时间（如 "1995-11-05 14:30"，仅用于补算）')
+    .option('--city <city>', '出生城市（搭配 --birth 计算上升星座）')
+    .option('--lat <lat>', '自定义纬度')
+    .option('--lng <lng>', '自定义经度')
+    .option('--tz <tz>', '自定义时区')
     .option('--bloggers <list>', '默认博主 ID（逗号分隔）')
     .option('--mode <mode>', '接入方式: skill | mcp | none')
     .option('--json', '输出结构化 JSON', false)
@@ -316,6 +385,11 @@ export function buildProgram(): Command {
         sun?: string;
         birthday?: string;
         rising?: string;
+        birth?: string;
+        city?: string;
+        lat?: string;
+        lng?: string;
+        tz?: string;
         bloggers?: string;
         mode?: string;
         json?: boolean;
@@ -329,6 +403,11 @@ export function buildProgram(): Command {
             sun: flags.sun,
             birthday: flags.birthday,
             rising: flags.rising,
+            birth: flags.birth,
+            city: flags.city,
+            lat: flags.lat !== undefined ? Number(flags.lat) : undefined,
+            lng: flags.lng !== undefined ? Number(flags.lng) : undefined,
+            tz: flags.tz,
             bloggers: parseCsv(flags.bloggers),
             mode,
             json: flags.json,
