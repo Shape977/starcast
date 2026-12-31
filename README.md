@@ -1,5 +1,7 @@
 # starcast
 
+[![M8ven Verified](https://m8ven.ai/badge/mcp/shape977/starcast?variant=verified)](https://m8ven.ai/mcp/shape977/starcast?s=readme)
+
 抓取头部占星博主的**周运、月运、年运**，按你的星座精准切片后交给 AI，一句话生成**多博主合盘总结**。
 
 - **准且省 Token**：自动核对当期日期，只切你的「太阳 + 上升」段落，不抓往年旧文、不塞十二星座全文。

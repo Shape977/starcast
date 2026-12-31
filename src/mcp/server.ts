@@ -41,10 +41,14 @@ export function createMcpServer(): McpServer {
     version: '0.1.0',
   });
 
-  server.tool(
+  server.registerTool(
     'get_profile',
-    '获取用户本地星座档案。首次使用请先调用此工具；若 initialized 为 false，请主动询问用户的太阳星座（及可选上升星座，不知道再引导提供出生时间+城市），并调用 list_bloggers 展示博主列表让用户勾选想关注的博主，再调用 set_profile 保存。',
-    {},
+    {
+      title: '获取星座档案',
+      description: '获取用户本地星座档案。首次使用请先调用此工具；若 initialized 为 false，请主动询问用户的太阳星座（及可选上升星座，不知道再引导提供出生时间+城市），并调用 list_bloggers 展示博主列表让用户勾选想关注的博主，再调用 set_profile 保存。',
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      inputSchema: {},
+    },
     async () => {
       const profile = loadProfile();
       if (!profile) {
@@ -54,15 +58,19 @@ export function createMcpServer(): McpServer {
     },
   );
 
-  server.tool(
+  server.registerTool(
     'calculate_signs',
-    '仅当用户不知道自己的太阳或上升星座时使用：根据阳历出生日期时间与城市（或经纬度+时区）在本地换算太阳与上升星座。出生时间与城市仅当次计算，不会保存。',
     {
+      title: '换算太阳与上升星座',
+      description: '仅当用户不知道自己的太阳或上升星座时使用：根据阳历出生日期时间与城市（或经纬度+时区）在本地换算太阳与上升星座。出生时间与城市仅当次计算，不会保存。',
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      inputSchema: {
       birth: z.string().describe('出生日期时间，如 "1995-11-05 14:30" 或仅日期 "1995-11-05"'),
       city: z.string().optional().describe('出生城市，如 上海、北京、深圳、New York'),
       lat: z.number().optional().describe('自定义纬度（-66..66）'),
       lng: z.number().optional().describe('自定义经度（-180..180）'),
       tz: z.string().optional().describe('自定义时区（如 Asia/Shanghai 或 +08:00）'),
+    },
     },
     async (args) => {
       try {
@@ -73,10 +81,13 @@ export function createMcpServer(): McpServer {
     },
   );
 
-  server.tool(
+  server.registerTool(
     'set_profile',
-    '创建或局部更新用户本地星座档案。如果用户已知 sun/rising 请直接传入（不会重算）；仅在未知时传 birthday 或 birth+city 补算，出生信息不落盘。',
     {
+      title: '保存星座档案',
+      description: '创建或局部更新用户本地星座档案。如果用户已知 sun/rising 请直接传入（不会重算）；仅在未知时传 birthday 或 birth+city 补算，出生信息不落盘。',
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      inputSchema: {
       sun: z.string().optional().describe('太阳星座（如 天蝎座 / 天蝎 / scorpio）'),
       birthday: z.string().optional().describe('阳历生日（如 11-05），仅用于当次换算不存储'),
       rising: z.string().nullable().optional().describe('上升星座（可选，传 null 清空）'),
@@ -95,6 +106,7 @@ export function createMcpServer(): McpServer {
         )
         .optional()
         .describe('长期关注的亲友星座标签列表'),
+    },
     },
     async (args) => {
       try {
@@ -142,10 +154,14 @@ export function createMcpServer(): McpServer {
     },
   );
 
-  server.tool(
+  server.registerTool(
     'list_bloggers',
-    '列出 starcast 内置支持的星座博主及当前启用状态。',
-    {},
+    {
+      title: '列出支持的博主',
+      description: '列出 starcast 内置支持的星座博主及当前启用状态。',
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      inputSchema: {},
+    },
     async () => {
       const profile = loadProfile();
       const active = profile?.bloggers?.length ? profile.bloggers : getDefaultBloggerIds();
@@ -158,10 +174,13 @@ export function createMcpServer(): McpServer {
     },
   );
 
-  server.tool(
+  server.registerTool(
     'check_updates',
-    '轻量检查各博主本期是否已发布、哪些星座尚未推送（不拉取全文）。',
     {
+      title: '检查运势更新',
+      description: '轻量检查各博主本期是否已发布、哪些星座尚未推送（不拉取全文）。',
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      inputSchema: {
       period: z.enum(['week', 'month', 'year', 'auto']).default('week'),
       signs: z.array(z.string()).optional(),
       person: z.string().optional(),
@@ -170,6 +189,7 @@ export function createMcpServer(): McpServer {
       next: z.boolean().optional(),
       year: z.number().int().optional(),
       refresh: z.boolean().optional(),
+    },
     },
     async (args) => {
       try {
@@ -190,10 +210,13 @@ export function createMcpServer(): McpServer {
     },
   );
 
-  server.tool(
+  server.registerTool(
     'fetch_horoscope',
-    '拉取并切片头部星座博主的周运/月运/年运原文。输出时先给简明共识与关键日期，再逐位博主分节详版展开、保留职场/财运/感情/健康等具体细节（避免过度压缩成一句话），必须附带博主署名与原文链接；同时有太阳与上升时以上升为主、太阳为辅。临时传入 signs 不会修改用户档案。',
     {
+      title: '拉取星座运势',
+      description: '拉取并切片头部星座博主的周运/月运/年运原文。输出时先给简明共识与关键日期，再逐位博主分节详版展开、保留职场/财运/感情/健康等具体细节（避免过度压缩成一句话），必须附带博主署名与原文链接；同时有太阳与上升时以上升为主、太阳为辅。临时传入 signs 不会修改用户档案。',
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      inputSchema: {
       period: z.enum(['week', 'month', 'year', 'auto']).default('week'),
       signs: z.array(z.string()).optional().describe('临时查询指定星座（不修改默认档案）'),
       person: z.string().optional().describe('查询档案中保存的亲友标签'),
@@ -204,6 +227,7 @@ export function createMcpServer(): McpServer {
       refresh: z.boolean().optional().describe('跳过本地缓存强制刷新'),
       next: z.boolean().optional().describe('月运模式下查询下个月'),
       year: z.number().int().optional().describe('年运模式下指定年份'),
+    },
     },
     async (args) => {
       try {
